@@ -16,8 +16,9 @@ Personal site plus four free SMB tools. Full spec: `docs/SPEC.md`.
 
 - Railway project `proactive-respect`, service `joewaltman`, serves `joewaltman.com` (custom domain, port 8080, Cloudflare DNS in front).
 - Production deploys from `main` on GitHub (`joewaltman/joewaltman`). Joe prefers shipping straight to `main` without a staging pass (decided October 16, 2026): run the tests and build locally, push, then check the live site. There is no staging environment (deleted October 16, 2026).
-- Postgres and the raw-file storage bucket live in the same Railway project.
-- Ingestion runs from the Railway `pipeline` cron service (`pnpm --filter @jw/pipeline tick` every 30 minutes), not GitHub Actions. The tick decides what is due in America/Los_Angeles time. See `docs/runbooks/pipeline.md`.
+- Postgres lives in the same Railway project. The raw-file storage bucket is gone.
+- Cost mode (since November 29, 2026, while the tools get little traffic): the `joewaltman` service and Postgres sleep when idle and wake on the next visit. New database connections wait for a sleeping Postgres (`packages/db/src/socket.ts`).
+- Ingestion is off. The Railway `pipeline` cron service was deleted on November 29, 2026, so no jobs run and no Radar or Watchlist emails go out. The code is kept; to restart it, restore the pipeline and bucket in `.railway/railway.ts` from commit b7061ab and apply. See `docs/runbooks/pipeline.md`.
 - Railway service settings live in `.railway/railway.ts` (Infrastructure as Code; `railway.json` is deprecated). Apply with `railway config plan` then `railway config apply` (CLI 5.63 or newer). Every variable a service uses must be listed there, with `preserve()` for secrets: a variable left out is deleted on apply. Always read the plan before applying.
 
 ## Decisions that differ from the spec

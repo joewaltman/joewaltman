@@ -1,4 +1,4 @@
-import { bucket, defineRailway, github, preserve, project, service } from "railway/iac";
+import { defineRailway, github, preserve, project, service } from "railway/iac";
 
 // This repository manages only its own resources in the environment. Postgres was created
 // separately and is not managed here, so this file never touches it.
@@ -20,9 +20,14 @@ export default defineRailway(() => {
     build: "pnpm --filter web build",
     start: "pnpm --filter @jw/db migrate && pnpm --filter web start",
     healthcheck: "/",
+    // Sleeps when nobody visits (November 29, 2026: the tools get little traffic). The first
+    // visit after that waits a few seconds while the site, and Postgres behind it, wake up.
+    deploy: { sleepApplication: true },
     env: {
       DATABASE_URL: databaseUrl,
       PORT: "8080",
+      // Outbound telemetry would keep the service from sleeping.
+      NEXT_TELEMETRY_DISABLED: "1",
       SITE_URL: preserve(),
       ADMIN_EMAIL: preserve(),
       SESSION_SECRET: preserve(),
@@ -32,48 +37,18 @@ export default defineRailway(() => {
       RESEND_API_KEY: preserve(),
       MAIL_POSTAL_ADDRESS: preserve(),
       BOOKING_URL: preserve(),
-      // Read by the pipeline service; kept here so Joe sets it once.
+      // Read by the pipeline service when it runs; kept so the value survives.
       ANTHROPIC_API_KEY: preserve(),
       TARIFF_BROKER_SLUG: preserve(),
       COURTLISTENER_API_TOKEN: preserve(),
     },
   });
 
-  // Raw downloads kept 60 days so any ingestion run can be reprocessed.
-  const archive = bucket("pipeline-archive", { region: "sjc" });
-
-  // Ingestion, enrichment and archive pruning. Railway starts it every 30 minutes; the tick
-  // runs whatever the Pacific-time schedule says is due and exits.
-  const pipeline = service("pipeline", {
-    source,
-    build: "pnpm --filter @jw/pipeline typecheck",
-    start: "pnpm --filter @jw/pipeline tick",
-    deploy: { cronSchedule: "*/30 * * * *", restartPolicyType: "NEVER" },
-    env: {
-      DATABASE_URL: databaseUrl,
-      // Email settings follow the website, so Joe sets them once.
-      EMAIL_MODE: "${{joewaltman.EMAIL_MODE}}",
-      ADMIN_EMAIL: "${{joewaltman.ADMIN_EMAIL}}",
-      SITE_URL: "${{joewaltman.SITE_URL}}",
-      EMAIL_FROM: "${{joewaltman.EMAIL_FROM}}",
-      EMAIL_REPLY_TO: "${{joewaltman.EMAIL_REPLY_TO}}",
-      MAIL_POSTAL_ADDRESS: "${{joewaltman.MAIL_POSTAL_ADDRESS}}",
-      RESEND_API_KEY: "${{joewaltman.RESEND_API_KEY}}",
-      ANTHROPIC_API_KEY: "${{joewaltman.ANTHROPIC_API_KEY}}",
-      // Signs the CSV links in Radar digests; the website checks them with the same secret.
-      SESSION_SECRET: "${{joewaltman.SESSION_SECRET}}",
-      // Secrets set by hand in Railway; never written here.
-      // Set on the website service; the court search and docket jobs read it from there.
-      COURTLISTENER_API_TOKEN: "${{joewaltman.COURTLISTENER_API_TOKEN}}",
-      ARCHIVE_S3_ENDPOINT: preserve(),
-      ARCHIVE_S3_BUCKET: preserve(),
-      ARCHIVE_S3_ACCESS_KEY_ID: preserve(),
-      ARCHIVE_S3_SECRET_ACCESS_KEY: preserve(),
-      ARCHIVE_S3_REGION: preserve(),
-    },
-  });
+  // The pipeline cron service and its archive bucket were removed on November 29, 2026, to cut
+  // cost while nobody used the tools. To bring them back, restore them from commit b7061ab,
+  // then set the ARCHIVE_S3_* variables again in Railway.
 
   return project("proactive-respect", {
-    resources: [joewaltman, archive, pipeline],
+    resources: [joewaltman],
   });
 });

@@ -1,5 +1,7 @@
 # Ingestion pipeline runbook
 
+**Off since November 29, 2026.** The Railway `pipeline` service and its archive bucket were removed to cut cost while nobody used the tools, so nothing below runs. To restart: restore the `archive` bucket and `pipeline` service in `.railway/railway.ts` from commit b7061ab, run `railway config plan`, then `railway config apply`, and set the `ARCHIVE_S3_*` variables on the pipeline service again.
+
 Code: `packages/pipeline`. Runs as the Railway `pipeline` service, which Railway starts every 30 minutes (`pnpm --filter @jw/pipeline tick`). Each tick runs whatever the Pacific-time schedule in `packages/pipeline/src/jobs.ts` says is due and exits.
 
 | Job | Time (Pacific) | What it does |
